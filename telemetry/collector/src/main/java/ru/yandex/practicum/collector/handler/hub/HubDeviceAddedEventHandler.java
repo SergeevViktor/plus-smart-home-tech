@@ -1,30 +1,53 @@
 package ru.yandex.practicum.collector.handler.hub;
 
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.avro.specific.SpecificRecordBase;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import ru.yandex.practicum.collector.annotation.HandlerHubEvent;
-import ru.yandex.practicum.collector.config.Producer;
-import ru.yandex.practicum.collector.model.hub.enums.HubEventType;
-import ru.yandex.practicum.collector.model.hub.events.EventDeviceAdded;
-import ru.yandex.practicum.collector.model.hub.events.HubEvent;
+import ru.yandex.practicum.collector.config.KafkaClient;
+import ru.yandex.practicum.collector.handler.TimestampMapper;
+import ru.yandex.practicum.grpc.telemetry.event.DeviceAddedEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceAddedEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceTypeAvro;
+import ru.yandex.practicum.kafka.telemetry.event.HubEventAvro;
 
-
-@HandlerHubEvent(HubEventType.DEVICE_ADDED)
+@Slf4j
 @Component
-public class HubDeviceAddedEventHandler extends HubEventHandler<DeviceAddedEventAvro> {
+@RequiredArgsConstructor
+public class HubDeviceAddedEventHandler implements HubEventHandler {
 
-    public HubDeviceAddedEventHandler(Producer producer) {
-        super(producer);
+    @Value(value = "${hubEventTopic}")
+    private String topic;
+    private final KafkaClient kafkaClient;
+
+    @Override
+    public HubEventProto.PayloadCase getMessageType() {
+        return HubEventProto.PayloadCase.DEVICE_ADDED;
     }
 
     @Override
-    protected DeviceAddedEventAvro mapToAvro(HubEvent event) {
-        EventDeviceAdded hubEvent = (EventDeviceAdded) event;
+    public void handle(HubEventProto eventProto) {
+        HubEventAvro eventAvro = map(eventProto);
+        ProducerRecord<String, SpecificRecordBase> producerRecord = new ProducerRecord<>(topic, null,
+                eventAvro.getTimestamp().getEpochSecond(), null, eventAvro);
+        kafkaClient.getProducer().send(producerRecord);
+        log.info("DeviceAddedEvent from hub ID = {} sent to topic: {}", eventAvro.getHubId(), topic);
+    }
 
-        return DeviceAddedEventAvro.newBuilder()
-                .setId(hubEvent.getId())
-                .setType(DeviceTypeAvro.valueOf(hubEvent.getDeviceType().name()))
+    private HubEventAvro map(HubEventProto eventProto) {
+        DeviceAddedEventProto deviceAddedEventProto = eventProto.getDeviceAdded();
+        DeviceAddedEventAvro deviceAddedEventAvro = DeviceAddedEventAvro.newBuilder()
+                .setId(deviceAddedEventProto.getId())
+                .setType(DeviceTypeAvro.valueOf(deviceAddedEventProto.getType().name()))
+                .build();
+
+        return HubEventAvro.newBuilder()
+                .setHubId(eventProto.getHubId())
+                .setTimestamp(TimestampMapper.mapToInstant(eventProto.getTimestamp()))
+                .setPayload(deviceAddedEventAvro)
                 .build();
     }
 }

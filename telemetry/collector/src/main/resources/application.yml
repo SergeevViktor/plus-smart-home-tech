@@ -1,3 +1,13 @@
+sensorEventTopic: telemetry.sensors.v1
+hubEventTopic: telemetry.hubs.v1
+
 spring:
   kafka:
     bootstrapServer: localhost:9092
+
+server:
+  port: 8080
+
+grpc:
+  server:
+    port: 59091
