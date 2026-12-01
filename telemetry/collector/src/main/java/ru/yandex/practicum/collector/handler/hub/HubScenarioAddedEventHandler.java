@@ -1,57 +1,92 @@
 package ru.yandex.practicum.collector.handler.hub;
 
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.avro.specific.SpecificRecordBase;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import ru.yandex.practicum.collector.annotation.HandlerHubEvent;
-import ru.yandex.practicum.collector.config.Producer;
-import ru.yandex.practicum.collector.model.hub.enums.HubEventType;
-import ru.yandex.practicum.collector.model.hub.events.EventScenarioAdded;
-import ru.yandex.practicum.collector.model.hub.events.HubEvent;
+import ru.yandex.practicum.collector.config.KafkaClient;
+import ru.yandex.practicum.collector.handler.TimestampMapper;
+import ru.yandex.practicum.grpc.telemetry.event.DeviceActionProto;
+import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.ScenarioAddedEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.ScenarioConditionProto;
 import ru.yandex.practicum.kafka.telemetry.event.ActionTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ConditionOperationAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ConditionTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceActionAvro;
+import ru.yandex.practicum.kafka.telemetry.event.HubEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ScenarioAddedEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ScenarioConditionAvro;
 
 import java.util.List;
 
-@HandlerHubEvent(HubEventType.SCENARIO_ADDED)
+@Slf4j
 @Component
-public class HubScenarioAddedEventHandler extends HubEventHandler<ScenarioAddedEventAvro> {
+@RequiredArgsConstructor
+public class HubScenarioAddedEventHandler implements HubEventHandler {
 
-    public HubScenarioAddedEventHandler(Producer producer) {
-        super(producer);
+    @Value(value = "${hubEventTopic}")
+    private String topic;
+    private final KafkaClient kafkaClient;
+
+    @Override
+    public HubEventProto.PayloadCase getMessageType() {
+        return HubEventProto.PayloadCase.SCENARIO_ADDED;
     }
 
     @Override
-    protected ScenarioAddedEventAvro mapToAvro(HubEvent event) {
-        EventScenarioAdded hubEvent = (EventScenarioAdded) event;
+    public void handle(HubEventProto eventProto) {
+        HubEventAvro eventAvro = map(eventProto);
+        ProducerRecord<String, SpecificRecordBase> producerRecord = new ProducerRecord<>(topic, null,
+                eventAvro.getTimestamp().getEpochSecond(), null, eventAvro);
+        kafkaClient.getProducer().send(producerRecord);
+        log.info("ScenarioAddedEvent from hub ID = {} sent to topic: {}", eventAvro.getHubId(), topic);
+    }
 
-        return ScenarioAddedEventAvro.newBuilder()
-                .setName(hubEvent.getName())
-                .setActions(deviceActionAvro(hubEvent))
-                .setConditions(getScenarioConditionAvro(hubEvent))
+    private HubEventAvro map(HubEventProto eventProto) {
+        ScenarioAddedEventProto scenarioAddedEventProto = eventProto.getScenarioAdded();
+        List<DeviceActionAvro> deviceActionAvroList = scenarioAddedEventProto.getActionList().stream()
+                .map(this::map)
+                .toList();
+        List<ScenarioConditionAvro> scenarioConditionAvroList = scenarioAddedEventProto.getConditionList().stream()
+                .map(this::map)
+                .toList();
+        ScenarioAddedEventAvro scenarioAddedEventAvro = ScenarioAddedEventAvro.newBuilder()
+                .setName(scenarioAddedEventProto.getName())
+                .setActions(deviceActionAvroList)
+                .setConditions(scenarioConditionAvroList)
+                .build();
+
+        return HubEventAvro.newBuilder()
+                .setHubId(eventProto.getHubId())
+                .setTimestamp(TimestampMapper.mapToInstant(eventProto.getTimestamp()))
+                .setPayload(scenarioAddedEventAvro)
                 .build();
     }
 
-    private List<DeviceActionAvro> deviceActionAvro(EventScenarioAdded event) {
-        return event.getActions().stream()
-                .map(action -> DeviceActionAvro.newBuilder()
-                        .setSensorId(action.getSensorId())
-                        .setType(ActionTypeAvro.valueOf(action.getType().name()))
-                        .setValue(action.getValue())
-                        .build())
-                .toList();
+    private ScenarioConditionAvro map(ScenarioConditionProto conditionProto) {
+        Object value = null;
+        if (conditionProto.getValueCase() == ScenarioConditionProto.ValueCase.INT_VALUE) {
+            value = conditionProto.getIntValue();
+        } else if (conditionProto.getValueCase() == ScenarioConditionProto.ValueCase.BOOL_VALUE) {
+            value = conditionProto.getBoolValue();
+        }
+
+        return ScenarioConditionAvro.newBuilder()
+                .setSensorId(conditionProto.getSensorId())
+                .setType(ConditionTypeAvro.valueOf(conditionProto.getType().name()))
+                .setOperation(ConditionOperationAvro.valueOf(conditionProto.getOperation().name()))
+                .setValue(value)
+                .build();
     }
 
-    private List<ScenarioConditionAvro> getScenarioConditionAvro(EventScenarioAdded event) {
-        return event.getConditions().stream()
-                .map(condition -> ScenarioConditionAvro.newBuilder()
-                        .setSensorId(condition.getSensorId())
-                        .setType(ConditionTypeAvro.valueOf(condition.getType().name()))
-                        .setOperation(ConditionOperationAvro.valueOf(condition.getOperation().name()))
-                        .setValue(condition.getValue())
-                        .build())
-                .toList();
+    private DeviceActionAvro map(DeviceActionProto actionProto) {
+        return DeviceActionAvro.newBuilder()
+                .setSensorId(actionProto.getSensorId())
+                .setValue(actionProto.getValue())
+                .setType(ActionTypeAvro.valueOf(actionProto.getType().name()))
+                .build();
     }
 }

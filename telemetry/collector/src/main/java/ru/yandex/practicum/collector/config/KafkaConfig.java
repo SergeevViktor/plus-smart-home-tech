@@ -16,6 +16,7 @@ import java.util.Map;
 @Getter
 @Configuration
 public class KafkaConfig {
+
     @Value("${spring.kafka.bootstrapServer}")
     private String bootstrapServer;
 
