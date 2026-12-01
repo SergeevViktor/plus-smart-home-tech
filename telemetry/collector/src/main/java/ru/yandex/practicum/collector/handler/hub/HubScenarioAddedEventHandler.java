@@ -27,7 +27,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class HubScenarioAddedEventHandler implements HubEventHandler {
 
-    @Value(value = "${sensorEventTopic}")
+    @Value(value = "${hubEventTopic}")
     private String topic;
     private final KafkaClient kafkaClient;
 

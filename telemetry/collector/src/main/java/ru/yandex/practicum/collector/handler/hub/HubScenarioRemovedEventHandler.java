@@ -18,7 +18,7 @@ import ru.yandex.practicum.kafka.telemetry.event.ScenarioRemovedEventAvro;
 @RequiredArgsConstructor
 public class HubScenarioRemovedEventHandler implements HubEventHandler {
 
-    @Value(value = "${sensorEventTopic}")
+    @Value(value = "${hubEventTopic}")
     private String topic;
     private final KafkaClient kafkaClient;
 
