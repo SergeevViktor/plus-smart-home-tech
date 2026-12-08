@@ -1,4 +1,4 @@
-package ru.yandex.practicum.serialization.avro;
+package ru.yandex.practicum.serialization.avro.serializer;
 
 import org.apache.avro.io.BinaryEncoder;
 import org.apache.avro.io.DatumWriter;
