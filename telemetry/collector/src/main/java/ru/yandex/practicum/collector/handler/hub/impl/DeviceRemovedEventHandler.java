@@ -1,8 +1,9 @@
-package ru.yandex.practicum.collector.handler.hub;
+package ru.yandex.practicum.collector.handler.hub.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import ru.yandex.practicum.collector.handler.hub.HubEventHandler;
 import ru.yandex.practicum.collector.kafka.KafkaProducerService;
 import ru.yandex.practicum.collector.mapper.GrpcHubEventMapper;
 import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;

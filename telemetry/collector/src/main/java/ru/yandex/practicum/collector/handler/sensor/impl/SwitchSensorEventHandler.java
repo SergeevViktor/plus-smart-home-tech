@@ -1,8 +1,9 @@
-package ru.yandex.practicum.collector.handler.sensor;
+package ru.yandex.practicum.collector.handler.sensor.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import ru.yandex.practicum.collector.handler.sensor.SensorEventHandler;
 import ru.yandex.practicum.collector.kafka.KafkaProducerService;
 import ru.yandex.practicum.collector.mapper.GrpcSensorEventMapper;
 import ru.yandex.practicum.grpc.telemetry.event.SensorEventProto;
@@ -12,7 +13,7 @@ import java.time.Instant;
 
 @Component
 @RequiredArgsConstructor
-public class TemperatureSensorEventHandler implements SensorEventHandler {
+public class SwitchSensorEventHandler implements SensorEventHandler {
     private final KafkaProducerService kafkaProducer;
     private final GrpcSensorEventMapper sensorEventMapper;
     @Value("${kafka.sensor-topic}")
@@ -20,7 +21,7 @@ public class TemperatureSensorEventHandler implements SensorEventHandler {
 
     @Override
     public SensorEventProto.PayloadCase getMessageType() {
-        return SensorEventProto.PayloadCase.TEMPERATURE_SENSOR;
+        return SensorEventProto.PayloadCase.SWITCH_SENSOR;
     }
 
     @Override

@@ -28,24 +28,19 @@ public class AggregationStarter {
     private String snapshotTopic;
 
     public void start() {
-        log.info("Подписываемся на топик {}", sensorTopic);
-        consumer.subscribe(List.of(sensorTopic));
-
         try {
+            Runtime.getRuntime().addShutdownHook(new Thread(consumer::wakeup));
+            consumer.subscribe(List.of(sensorTopic));
+
             while (true) {
-                log.info("Ожидание сообщений...");
                 ConsumerRecords<String, SpecificRecordBase> records = consumer.poll(Duration.ofMillis(5000));
-                log.info("Получено {} сообщений", records.count());
 
                 if (!records.isEmpty()) {
                     for (ConsumerRecord<String, SpecificRecordBase> record : records) {
                         SensorEventAvro event = (SensorEventAvro) record.value();
-                        log.info("Обработка события от датчика {}", event);
                         sensorSnapshotService.updateState(event).ifPresent(snapshot ->
                                 producer.send(snapshotTopic, snapshot.getHubId(), snapshot));
-                        log.info("Событие от датчика {} обработано", event);
                     }
-                    log.info("Выполнение фиксации смещений");
                     consumer.commitSync();
                 }
             }
@@ -55,16 +50,12 @@ public class AggregationStarter {
             log.error("Ошибка во время обработки событий от датчиков", e);
         } finally {
             try {
-                log.info("Сбрасывание всех данных в буфере");
                 producer.flush();
-                log.info("Фиксация смещений");
                 consumer.commitSync();
             } catch (Exception e) {
                 log.error("Ошибка во время сброса данных", e);
             } finally {
-                log.info("Закрываем консьюмер");
                 consumer.close();
-                log.info("Закрываем продюсер");
                 producer.close();
             }
         }
