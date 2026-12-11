@@ -22,7 +22,8 @@ public class HubRouterClient {
             DeviceActionRequest actionRequest = mapper.toActionRequest(action);
             hubRouter.handleDeviceAction(actionRequest);
         } catch (Exception e) {
-            log.error("Возникла ошибка при отправке запроса", e);
+            log.error("Возникла ошибка при отправке запроса для действия: {}", action, e);
+            throw e;
         }
     }
 }

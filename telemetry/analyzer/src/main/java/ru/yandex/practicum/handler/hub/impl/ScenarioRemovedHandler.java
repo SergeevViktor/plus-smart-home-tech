@@ -24,7 +24,7 @@ public class ScenarioRemovedHandler implements HubEventHandler {
 
     @Override
     public String getType() {
-        return ScenarioRemovedHandler.class.getSimpleName();
+        return ScenarioRemovedEventAvro.class.getSimpleName();
     }
 
     @Override

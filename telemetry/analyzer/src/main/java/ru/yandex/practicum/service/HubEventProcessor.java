@@ -54,13 +54,7 @@ public class HubEventProcessor implements Runnable {
         } catch (Exception e) {
             log.error("Возникла ошибка при обработке сообщений", e);
         } finally {
-            try {
-                consumer.commitSync();
-            } catch (Exception e) {
-                log.error("Возникла ошибка при сбросе данных", e);
-            } finally {
-                consumer.close();
-            }
+            consumer.close();
         }
     }
 }
